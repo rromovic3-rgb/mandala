@@ -105,7 +105,7 @@ textarea{min-height:220px;resize:vertical}
 const N = 30, RINGS = [[6, 30, 52], [12, 55, 78], [12, 81, 104]], COLS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
 const SAMPLE_GOAL = 'Освоить Claude Code за 30 дней';
 const SAMPLE_STEPS = ['Открыть сессию и спросить Claude, в какой он папке','Создать файл через Claude в режиме Manual','Посмотреть окошко с diff и разрешить правку','Запустить /context и запомнить процент','Написать промт с подробностями, как хороший заказчик','Открыть новую сессию под новую задачу','Попросить Claude пересказать чужой файл','Сравнить ответы двух моделей на один вопрос','Попросить план в режиме Plan, ничего не меняя','Скопировать папку проекта перед правками','Попросить Claude найти ошибку и объяснить её','Записать итоги сессии в файл','Прочитать этот файл в новой сессии','Создать свой CLAUDE.md с правилами','Попросить Claude сделать маленькую веб-страницу','Поменять цвета страницы одной фразой','Узнать, что такое git, у наставника','Сделать первый коммит','Откатить неудачную правку через git','Разобрать одно видео про Claude Code','Попросить Claude написать маленький скрипт','Запустить скрипт и прочитать ошибку','Починить ошибку вместе с Claude','Подключить один коннектор','Попросить Claude сделать задачу по расписанию','Настроить разрешение для частой команды','Сделать агента для одной рутинной задачи','Проверить агента на трёх примерах','Записать, что получилось и что нет','Показать результат кому-нибудь'];
-const KEY = 'mandala-goal-v1';
+const KEY = 'mandala-goal-v2';
 const tg = window.Telegram && window.Telegram.WebApp;
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
@@ -118,8 +118,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let state = null, view = null, fresh = -1, armReset = false;
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!state || !Array.isArray(state.steps) || !Array.isArray(state.done)) {
-  state = { goal: SAMPLE_GOAL, steps: SAMPLE_STEPS.slice(), done: [9, 8, 7, 6, 4, 3, 2, 1, 1].map(ago) };
-  state.done.sort();
+  state = { goal: SAMPLE_GOAL, steps: SAMPLE_STEPS.slice(), done: [] };
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
