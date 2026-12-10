@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мандала цели</title>
+<meta name="claude:search" content="Мини-приложение для движения к большой цели: каждый день выполняешь одно маленькое задание и открываешь одну плитку мандалы. Плитки раскрашиваются от центра к краю, а когда открыты все тридцать, расцветает центр с главной целью. Похоже на трекер привычек и ежедневную головоломку в виде круглого орнамента.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Philosopher:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, тёплый и спокойный: личная цель, маленький шаг в день
+   IDEA расписная мандала, которую раскрашиваешь по одной плитке
+   PICTURE круглая мандала из 30 плиток в три кольца, в центре цветок цели
+   COLOUR светлый розоватый фон / ночной сливовый; маджента, шафран, бирюза по кольцам
+   TYPE Philosopher для заголовков + Nunito для текста
+   LAYOUT телефон: заголовок, мандала, карточка дня, список; шире 760px мандала слева, карточка и список справа */
+:root{color-scheme:light dark;--bg:light-dark(#fff6f9,#1b1020);--ink:light-dark(#2a1430,#f6e9f2);--soft:light-dark(#7d5f80,#bba3bd);--card:light-dark(#ffffff,#28182e);--line:light-dark(#ecd6e2,#3d2944);--lock:light-dark(#f3e4ec,#2f1f35);--c1:#c2185b;--c2:#f29e00;--c3:#0f9d9a;--acc:#c2185b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+h1{font:700 clamp(32px,6vw,46px)/1.05 Philosopher,Georgia,serif;letter-spacing:-.02em;margin:0 0 4px;text-wrap:balance}
+.goal{color:var(--soft);font-size:17px;margin:0 0 14px}
+.goal b{color:var(--ink)}
+.grid{display:grid;gap:24px}
+@media(min-width:760px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:16px}}
+.fig{position:relative;aspect-ratio:1;width:100%;max-width:560px;margin:0 auto}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tile{cursor:pointer;transition:filter .2s}
+.tile:hover{filter:brightness(1.08)}
+.tile:focus-visible{outline:none;stroke:var(--ink);stroke-width:3}
+.next{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{stroke-opacity:.25}}
+.pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.next,.pop{animation:none}}
+.bar{display:flex;align-items:center;gap:12px;margin:12px auto 0;max-width:560px}
+.track{flex:1;height:10px;border-radius:5px;background:var(--lock);overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));border-radius:5px;transition:width .5s}
+.count{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.day{color:var(--soft);font-size:14px;margin:0}
+.task{font:700 24px/1.2 Philosopher,Georgia,serif;margin:4px 0 14px}
+.btn{font:800 17px Nunito,system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--acc);color:#fff;cursor:pointer;width:100%}
+.btn:hover{filter:brightness(1.1)}
+.btn:focus-visible,.ghost:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.btn:disabled{background:var(--lock);color:var(--soft);cursor:default;filter:none}
+.note{font-size:14px;color:var(--soft);margin:10px 0 0}
+.ghost{font:600 14px Nunito,system-ui,sans-serif;background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;padding:8px 0;min-height:44px}
+ol{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:2px;max-height:360px;overflow:auto}
+li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:10px;cursor:pointer}
+li:hover{background:var(--lock)}
+li .n{font-weight:800;font-variant-numeric:tabular-nums;color:var(--soft)}
+li.done .n{color:var(--acc)}
+li.done span:last-child{text-decoration:line-through;text-decoration-color:var(--soft);color:var(--soft)}
+li.cur{background:var(--lock);font-weight:700}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+label{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}
+input,textarea{width:100%;font:16px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:220px;resize:vertical}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.row .btn{width:auto}
+.sample{font-size:13px;color:var(--soft);margin:18px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Мандала цели</h1>
+  <p class="goal">Цель: <b id="goalText"></b></p>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg id="m" viewBox="-110 -110 220 220" role="img" aria-label="Мандала прогресса"></svg></div>
+      <div class="bar"><div class="track"><div class="fill" id="fill"></div></div><span class="count" id="count"></span></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="day" id="dayLabel"></p>
+        <p class="task" id="taskText"></p>
+        <button class="btn" id="doneBtn" type="button">Выполнено, открыть плитку</button>
+        <p class="note" id="note"></p>
+        <button class="ghost" id="skipWait" type="button" hidden>Не ждать до завтра (для проверки)</button>
+        <ol id="list"></ol>
+        <details>
+          <summary>Изменить цель и задания</summary>
+          <label for="goalIn">Главная цель</label>
+          <input id="goalIn" type="text">
+          <label for="stepsIn">Задания, по одному на строку (30 штук)</label>
+          <textarea id="stepsIn"></textarea>
+          <div class="row">
+            <button class="btn" id="saveBtn" type="button">Сохранить</button>
+            <button class="ghost" id="resetBtn" type="button">Начать заново</button>
+          </div>
+          <p class="note" id="setNote"></p>
+        </details>
+      </div>
+      <p class="sample">Цель и задания здесь для примера: поменяй их на свои.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const N = 30, RINGS = [[6, 30, 52], [12, 55, 78], [12, 81, 104]], COLS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+const SAMPLE_GOAL = 'Освоить Claude Code за 30 дней';
+const SAMPLE_STEPS = ['Открыть сессию и спросить Claude, в какой он папке','Создать файл через Claude в режиме Manual','Посмотреть окошко с diff и разрешить правку','Запустить /context и запомнить процент','Написать промт с подробностями, как хороший заказчик','Открыть новую сессию под новую задачу','Попросить Claude пересказать чужой файл','Сравнить ответы двух моделей на один вопрос','Попросить план в режиме Plan, ничего не меняя','Скопировать папку проекта перед правками','Попросить Claude найти ошибку и объяснить её','Записать итоги сессии в файл','Прочитать этот файл в новой сессии','Создать свой CLAUDE.md с правилами','Попросить Claude сделать маленькую веб-страницу','Поменять цвета страницы одной фразой','Узнать, что такое git, у наставника','Сделать первый коммит','Откатить неудачную правку через git','Разобрать одно видео про Claude Code','Попросить Claude написать маленький скрипт','Запустить скрипт и прочитать ошибку','Починить ошибку вместе с Claude','Подключить один коннектор','Попросить Claude сделать задачу по расписанию','Настроить разрешение для частой команды','Сделать агента для одной рутинной задачи','Проверить агента на трёх примерах','Записать, что получилось и что нет','Показать результат кому-нибудь'];
+const KEY = 'mandala-goal-v1';
+const tg = window.Telegram && window.Telegram.WebApp;
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => dstr(new Date());
+const ago = k => { const d = new Date(); d.setDate(d.getDate() - k); return dstr(d); };
+const fmt = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let state = null, view = null, fresh = -1, armReset = false;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!state || !Array.isArray(state.steps) || !Array.isArray(state.done)) {
+  state = { goal: SAMPLE_GOAL, steps: SAMPLE_STEPS.slice(), done: [9, 8, 7, 6, 4, 3, 2, 1, 1].map(ago) };
+  state.done.sort();
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+function sector(r1, r2, a1, a2, petal) {
+  const P = (r, a) => [(r * Math.sin(a)).toFixed(2), (-r * Math.cos(a)).toFixed(2)];
+  const [x1, y1] = P(r1, a1), [x2, y2] = P(r1, a2);
+  if (!petal) {
+    const [x3, y3] = P(r2, a2), [x4, y4] = P(r2, a1);
+    return `M${x1} ${y1}A${r1} ${r1} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r2} ${r2} 0 0 0 ${x4} ${y4}Z`;
+  }
+  const m = (a1 + a2) / 2, rs = r1 + (r2 - r1) * .62;
+  const [x3, y3] = P(rs, a2), [tx, ty] = P(r2, m), [x4, y4] = P(rs, a1);
+  const [c1x, c1y] = P(r2 * .97, a2 - (a2 - a1) * .18), [c2x, c2y] = P(r2 * .97, a1 + (a2 - a1) * .18);
+  return `M${x1} ${y1}A${r1} ${r1} 0 0 1 ${x2} ${y2}L${x3} ${y3}Q${c1x} ${c1y} ${tx} ${ty}Q${c2x} ${c2y} ${x4} ${y4}Z`;
+}
+
+function drawMandala() {
+  const n = state.done.length, svg = $('m');
+  let out = '', i = 0;
+  out += `<circle r="106" fill="none" stroke="var(--line)" stroke-width=".6" stroke-dasharray="1.5 3"/>`;
+  RINGS.forEach(([cnt, r1, r2], ri) => {
+    const step = 2 * Math.PI / cnt, off = ri === 2 ? step / 2 : 0, gap = .035;
+    for (let k = 0; k < cnt; k++, i++) {
+      const a1 = off + k * step + gap, a2 = off + (k + 1) * step - gap, open = i < n, isNext = i === n;
+      const d = sector(r1, r2, a1, a2, ri > 0);
+      const fill = open ? COLS[ri] : 'var(--lock)';
+      const stroke = isNext ? 'var(--acc)' : open ? 'none' : 'var(--line)';
+      const cls = 'tile' + (isNext ? ' next' : '') + (i === fresh ? ' pop' : '');
+      const m = (a1 + a2) / 2, rd = (r1 + r2) / 2 - (ri ? 3 : 0);
+      const dot = open ? `<circle cx="${(rd * Math.sin(m)).toFixed(2)}" cy="${(-rd * Math.cos(m)).toFixed(2)}" r="${ri ? 2.6 : 3.4}" fill="var(--bg)" opacity=".85" pointer-events="none"/>` : '';
+      out += `<g class="${cls}" style="transform-origin:0 0" data-i="${i}" tabindex="0" role="button" aria-label="День ${i + 1}${open ? ', открыт' : ''}"><path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${isNext ? 2.2 : .8}"/>${dot}</g>`;
+    }
+  });
+  const all = n >= N;
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    out += `<ellipse cx="0" cy="-15" rx="6" ry="12" transform="rotate(${a * 180 / Math.PI})" fill="${all ? 'var(--c1)' : 'var(--lock)'}" stroke="${all ? 'none' : 'var(--line)'}" stroke-width=".8" opacity="${all ? .9 : 1}"/>`;
+  }
+  out += `<circle r="11" fill="${all ? 'var(--c2)' : 'var(--card)'}" stroke="var(--line)" stroke-width=".8"/>`;
+  out += `<text y="4" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11" fill="${all ? '#fff' : 'var(--soft)'}">${all ? '★' : N - n}</text>`;
+  svg.innerHTML = out;
+}
+
+function render() {
+  const n = state.done.length, t = today(), doneToday = state.done[n - 1] === t, all = n >= N;
+  $('goalText').textContent = state.goal;
+  $('fill').style.width = (n / N * 100) + '%';
+  $('count').textContent = n + ' из ' + N;
+  const show = view != null ? view : Math.min(n, N - 1);
+  const isDone = show < n;
+  $('dayLabel').textContent = 'День ' + (show + 1) + (isDone ? ' · открыт ' + fmt(state.done[show]) : view != null && show > n ? ' · ещё впереди' : ' · сегодня');
+  $('taskText').textContent = state.steps[show] || 'Задание не задано';
+  const btn = $('doneBtn');
+  btn.hidden = view != null && view !== n;
+  btn.disabled = all || doneToday;
+  btn.textContent = all ? 'Мандала собрана' : doneToday ? 'Сегодняшняя плитка открыта' : 'Выполнено, открыть плитку';
+  $('note').textContent = all ? 'Все 30 плиток открыты. Цель в центре расцвела.' : doneToday ? 'Следующая плитка откроется завтра. Осталось ' + (N - n) + '.' : view != null && view !== n ? '' : 'Сделай задание и открой плитку номер ' + (n + 1) + '.';
+  $('skipWait').hidden = !(doneToday && !all);
+  $('list').innerHTML = state.steps.slice(0, N).map((s, i) => `<li class="${i < n ? 'done' : ''}${i === show ? ' cur' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join('');
+  drawMandala();
+}
+
+function pick(i) { view = i === state.done.length ? null : i; render(); }
+$('m').addEventListener('click', e => { const g = e.target.closest('.tile'); if (g) pick(+g.dataset.i); });
+$('m').addEventListener('keydown', e => { const g = e.target.closest('.tile'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+g.dataset.i); } });
+$('list').addEventListener('click', e => { const li = e.target.closest('li'); if (li) pick(+li.dataset.i); });
+
+$('doneBtn').addEventListener('click', () => {
+  const n = state.done.length;
+  if (n >= N || state.done[n - 1] === today()) return;
+  state.done.push(today()); fresh = n; view = null; save(); render(); fresh = -1;
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+});
+$('skipWait').addEventListener('click', () => {
+  const n = state.done.length;
+  if (n && n < N) { state.done[n - 1] = ago(1); save(); render(); }
+});
+
+function fillForm() { $('goalIn').value = state.goal; $('stepsIn').value = state.steps.join('\n'); $('setNote').textContent = ''; }
+$('saveBtn').addEventListener('click', () => {
+  const goal = $('goalIn').value.trim(), steps = $('stepsIn').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!goal) { $('setNote').textContent = 'Напиши главную цель.'; return; }
+  while (steps.length < N) steps.push('Маленький шаг к цели');
+  state.goal = goal; state.steps = steps.slice(0, N); save(); render();
+  $('setNote').textContent = steps.length > N ? 'Сохранено. Взяты первые 30 заданий.' : 'Сохранено.';
+});
+$('resetBtn').addEventListener('click', () => {
+  if (!armReset) { armReset = true; $('resetBtn').textContent = 'Точно? Нажми ещё раз'; return; }
+  armReset = false; $('resetBtn').textContent = 'Начать заново';
+  state.done = []; view = null; save(); render(); $('setNote').textContent = 'Прогресс сброшен, мандала чистая.';
+});
+
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+fillForm();
+render();
+}
+</script>
+</body>
+</html>
