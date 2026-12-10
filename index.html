@@ -42,7 +42,10 @@ h1{font:700 clamp(32px,6vw,46px)/1.05 Philosopher,Georgia,serif;letter-spacing:-
 .count{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
 .day{color:var(--soft);font-size:14px;margin:0}
-.task{font:700 24px/1.2 Philosopher,Georgia,serif;margin:4px 0 14px}
+.task{font:700 24px/1.2 Philosopher,Georgia,serif;margin:4px 0 10px}
+.what{margin:0 0 10px}
+.check{margin:0 0 16px;padding:10px 12px;border-radius:12px;background:var(--lock);font-size:15px}
+[hidden]{display:none!important}
 .btn{font:800 17px Nunito,system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--acc);color:#fff;cursor:pointer;width:100%}
 .btn:hover{filter:brightness(1.1)}
 .btn:focus-visible,.ghost:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
@@ -79,6 +82,8 @@ textarea{min-height:220px;resize:vertical}
       <div class="card">
         <p class="day" id="dayLabel"></p>
         <p class="task" id="taskText"></p>
+        <p class="what" id="taskWhat"></p>
+        <p class="check" id="taskCheck"></p>
         <button class="btn" id="doneBtn" type="button">Выполнено, открыть плитку</button>
         <p class="note" id="note"></p>
         <button class="ghost" id="skipWait" type="button" hidden>Не ждать до завтра (для проверки)</button>
@@ -87,7 +92,7 @@ textarea{min-height:220px;resize:vertical}
           <summary>Изменить цель и задания</summary>
           <label for="goalIn">Главная цель</label>
           <input id="goalIn" type="text">
-          <label for="stepsIn">Задания, по одному на строку (30 штук)</label>
+          <label for="stepsIn">Задания, по одному на строку (30 штук): название | что сделать | как проверить</label>
           <textarea id="stepsIn"></textarea>
           <div class="row">
             <button class="btn" id="saveBtn" type="button">Сохранить</button>
@@ -104,8 +109,10 @@ textarea{min-height:220px;resize:vertical}
 {
 const N = 30, RINGS = [[6, 30, 52], [12, 55, 78], [12, 81, 104]], COLS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
 const SAMPLE_GOAL = 'Освоить Claude Code за 30 дней';
-const SAMPLE_STEPS = ['Открыть сессию и спросить Claude, в какой он папке','Создать файл через Claude в режиме Manual','Посмотреть окошко с diff и разрешить правку','Запустить /context и запомнить процент','Написать промт с подробностями, как хороший заказчик','Открыть новую сессию под новую задачу','Попросить Claude пересказать чужой файл','Сравнить ответы двух моделей на один вопрос','Попросить план в режиме Plan, ничего не меняя','Скопировать папку проекта перед правками','Попросить Claude найти ошибку и объяснить её','Записать итоги сессии в файл','Прочитать этот файл в новой сессии','Создать свой CLAUDE.md с правилами','Попросить Claude сделать маленькую веб-страницу','Поменять цвета страницы одной фразой','Узнать, что такое git, у наставника','Сделать первый коммит','Откатить неудачную правку через git','Разобрать одно видео про Claude Code','Попросить Claude написать маленький скрипт','Запустить скрипт и прочитать ошибку','Починить ошибку вместе с Claude','Подключить один коннектор','Попросить Claude сделать задачу по расписанию','Настроить разрешение для частой команды','Сделать агента для одной рутинной задачи','Проверить агента на трёх примерах','Записать, что получилось и что нет','Показать результат кому-нибудь'];
-const KEY = 'mandala-goal-v2';
+const SAMPLE_STEPS = [{"t": "Сессия и папка", "d": "Открой новую сессию с папкой sandbox. Спроси Claude, в какой он папке и какие файлы видит. Потом попроси объяснить, чем сессия отличается от папки.", "c": "Можешь своими словами объяснить, почему Claude не видит файлы из соседних папок."}, {"t": "Режимы разрешений", "d": "Дай одну и ту же просьбу («создай файл test.txt с тремя строками») сначала в режиме Plan, потом в режиме Manual. Сравни, что Claude делает в каждом.", "c": "Знаешь, какой режим выберешь для починки фриланс-агента и почему."}, {"t": "Хороший промт", "d": "Дай Claude одну задачу дважды: коротко («сделай список дел») и подробно (для кого, сколько пунктов, в каком виде, пример). Сравни результаты.", "c": "У тебя есть свой шаблон хорошего промта из 4–5 пунктов, записанный в файл."}, {"t": "Контекст и /context", "d": "Запусти /context в новой сессии. Потом попроси Claude прочитать большой файл и запусти /context ещё раз. Сравни проценты.", "c": "Можешь объяснить, почему длинная сессия тратит лимит быстрее короткой."}, {"t": "Модели", "d": "Задай один и тот же непростой вопрос моделям Haiku, Sonnet и Opus (выбор модели внизу). Запиши, чем отличаются ответы и скорость.", "c": "Знаешь, какую модель брать для простых задач, а какую для сложных."}, {"t": "Память между сессиями", "d": "Попроси Claude записать итоги разговора в файл. Открой новую сессию и попроси продолжить работу по этому файлу.", "c": "Новая сессия продолжила работу без твоих объяснений."}, {"t": "Файл CLAUDE.md", "d": "Создай в папке sandbox файл CLAUDE.md с тремя правилами, например «отвечай по-русски» и «перед правкой объясняй зачем». Открой новую сессию и проверь, что правила работают.", "c": "Claude следует правилам без напоминаний."}, {"t": "Что такое git", "d": "Попроси наставника объяснить git на примере папки mandala. Найди в ней скрытую папку .git и файл .gitignore и посмотри, что в нём.", "c": "Понимаешь, почему файл .env с токеном не попал на GitHub."}, {"t": "Коммит своими руками", "d": "Поменяй через Claude одно слово в мандале. Потом сам в терминале выполни git add, git commit и git push.", "c": "Через пару минут изменение видно в боте."}, {"t": "Откат ошибки", "d": "Специально сломай что-нибудь в мандале и сделай коммит. Потом вместе с Claude верни прошлую версию через git.", "c": "Мандала снова работает, и ты знаешь, какой командой это сделал."}, {"t": "Читаем ошибки", "d": "Попроси Claude написать маленький скрипт на Python, который считает слова в файле. Запусти его на файле, которого нет, и разбери ошибку вместе с Claude.", "c": "Можешь сказать, в какой строке ошибка и почему она возникла."}, {"t": "Bot API вручную", "d": "Попроси Claude показать, как отправить сообщение от твоего бота одной командой curl. Отправь сам себе сообщение из терминала.", "c": "Сообщение пришло в Телеграм, и ты понимаешь каждую часть команды."}, {"t": "Секреты", "d": "Выясни, где лежит токен бота и почему его нельзя присылать в чат. Попроси Claude проверить твои папки на забытые пароли и ключи.", "c": "Ни в одном репозитории на GitHub нет токенов."}, {"t": "Настройки разрешений", "d": "Попроси Claude объяснить файл settings.json. Разреши одну частую и безопасную команду, например git status, чтобы Claude не спрашивал каждый раз.", "c": "Эту команду Claude запускает без вопроса, а остальные по-прежнему спрашивает."}, {"t": "Субагенты", "d": "Узнай у наставника, что такое субагент (сам наставник тоже субагент). Попроси Claude поручить субагенту поиск по большой папке.", "c": "Можешь объяснить, когда субагент помогает, а когда лишний."}, {"t": "Скиллы", "d": "Спроси Claude, какие скиллы у тебя есть. Попроси его сделать простой скилл, например «ответ заказчику в моём стиле».", "c": "Скилл срабатывает в новой сессии."}, {"t": "Хуки", "d": "Узнай у наставника, что такое хук. Сделай с Claude хук, который показывает уведомление, когда Claude закончил работу.", "c": "Уведомление появляется само."}, {"t": "Коннекторы и MCP", "d": "Посмотри, какие коннекторы у тебя подключены (почта, Диск). Попроси Claude найти что-нибудь через один из них.", "c": "Понимаешь, что такое MCP и какие твои данные Claude видит через коннектор."}, {"t": "План мозга бота", "d": "В режиме Plan попроси Claude спланировать «мозг» бота новостей: откуда брать новости, как отбирать, куда отправлять.", "c": "Есть файл plan.md, и ты понимаешь каждый пункт в нём."}, {"t": "Источники новостей", "d": "Вместе с Claude найди 3–5 надёжных источников новостей про Claude Code: официальный блог, список изменений, документацию.", "c": "Список источников с адресами записан в файл."}, {"t": "Сбор новостей", "d": "Попроси Claude написать скрипт, который берёт свежие записи из одного источника. Запусти его сам.", "c": "Скрипт выводит заголовки за последнюю неделю."}, {"t": "Промт для отбора", "d": "Напиши промт «отбери 3 новости для новичка и перескажи по-русски». Проверь его прямо в чате на новостях, которые собрал скрипт.", "c": "Пересказ понятен тебе самому без переспрашивания."}, {"t": "Ключ API", "d": "Узнай у наставника, чем API отличается от подписки и сколько он стоит. Создай ключ на console.anthropic.com сам и положи его в .env.", "c": "Ключ лежит в .env, а в чате и на GitHub его нет."}, {"t": "Скрипт с Claude API", "d": "Попроси Claude соединить сбор новостей и промт в один скрипт, который сам обращается к Claude.", "c": "Скрипт печатает готовую сводку на русском."}, {"t": "Отправка в Телеграм", "d": "Добавь в скрипт отправку сводки в твоего бота.", "c": "Сводка пришла в @mandala_goal_bot."}, {"t": "Бот отвечает на Старт", "d": "Сделай с Claude маленькую программу, которая отвечает на /start и присылает кнопку мандалы.", "c": "Пока программа запущена, бот отвечает на «Старт»."}, {"t": "Расписание", "d": "Настрой, чтобы сводка запускалась сама каждый день в 9:00: через запланированную задачу или cron.", "c": "Утром сводка пришла без твоего участия."}, {"t": "Сервер", "d": "Узнай у Claude, как запустить бота на сервере, чтобы он работал без твоего компьютера. Сравни 2–3 варианта по цене.", "c": "Понимаешь, какой вариант тебе подходит и сколько он стоит в месяц."}, {"t": "Когда всё ломается", "d": "Испорть токен в .env и посмотри, что делает бот. Попроси Claude добавить понятные сообщения об ошибках, потом верни токен.", "c": "При ошибке бот пишет, что случилось, а не молчит."}, {"t": "Итоги", "d": "Попроси Claude помочь написать README для проекта на GitHub: что делает бот и как его запустить. Покажи бота кому-нибудь.", "c": "Другой человек понял, что делает бот, прочитав только README."}];
+const KEY = 'mandala-goal-v3';
+const PHASES = ['Кольцо 1 · Основы', 'Кольцо 2 · Инструменты', 'Кольцо 3 · Свой агент'];
+const phase = i => PHASES[i < 6 ? 0 : i < 18 ? 1 : 2];
 const tg = window.Telegram && window.Telegram.WebApp;
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
@@ -113,6 +120,7 @@ const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.ge
 const today = () => dstr(new Date());
 const ago = k => { const d = new Date(); d.setDate(d.getDate() - k); return dstr(d); };
 const fmt = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
+const T = s => typeof s === 'string' ? { t: s, d: '', c: '' } : { t: s.t || '', d: s.d || '', c: s.c || '' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let state = null, view = null, fresh = -1, armReset = false;
@@ -120,6 +128,7 @@ try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!state || !Array.isArray(state.steps) || !Array.isArray(state.done)) {
   state = { goal: SAMPLE_GOAL, steps: SAMPLE_STEPS.slice(), done: [] };
 }
+state.steps = state.steps.map(T);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
 function sector(r1, r2, a1, a2, petal) {
@@ -169,15 +178,18 @@ function render() {
   $('count').textContent = n + ' из ' + N;
   const show = view != null ? view : Math.min(n, N - 1);
   const isDone = show < n;
-  $('dayLabel').textContent = 'День ' + (show + 1) + (isDone ? ' · открыт ' + fmt(state.done[show]) : view != null && show > n ? ' · ещё впереди' : ' · сегодня');
-  $('taskText').textContent = state.steps[show] || 'Задание не задано';
+  $('dayLabel').textContent = phase(show) + ' · день ' + (show + 1) + (isDone ? ' · открыт ' + fmt(state.done[show]) : view != null && show > n ? ' · ещё впереди' : ' · сегодня');
+  const st = T(state.steps[show] || 'Задание не задано');
+  $('taskText').textContent = st.t;
+  $('taskWhat').textContent = st.d; $('taskWhat').hidden = !st.d;
+  $('taskCheck').textContent = st.c ? 'Получилось, если: ' + st.c[0].toLowerCase() + st.c.slice(1) : ''; $('taskCheck').hidden = !st.c;
   const btn = $('doneBtn');
   btn.hidden = view != null && view !== n;
   btn.disabled = all || doneToday;
   btn.textContent = all ? 'Мандала собрана' : doneToday ? 'Сегодняшняя плитка открыта' : 'Выполнено, открыть плитку';
   $('note').textContent = all ? 'Все 30 плиток открыты. Цель в центре расцвела.' : doneToday ? 'Следующая плитка откроется завтра. Осталось ' + (N - n) + '.' : view != null && view !== n ? '' : 'Сделай задание и открой плитку номер ' + (n + 1) + '.';
   $('skipWait').hidden = !(doneToday && !all);
-  $('list').innerHTML = state.steps.slice(0, N).map((s, i) => `<li class="${i < n ? 'done' : ''}${i === show ? ' cur' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join('');
+  $('list').innerHTML = state.steps.slice(0, N).map((s, i) => `<li class="${i < n ? 'done' : ''}${i === show ? ' cur' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(T(s).t)}</span></li>`).join('');
   drawMandala();
 }
 
@@ -197,11 +209,11 @@ $('skipWait').addEventListener('click', () => {
   if (n && n < N) { state.done[n - 1] = ago(1); save(); render(); }
 });
 
-function fillForm() { $('goalIn').value = state.goal; $('stepsIn').value = state.steps.join('\n'); $('setNote').textContent = ''; }
+function fillForm() { $('goalIn').value = state.goal; $('stepsIn').value = state.steps.map(s => [s.t, s.d, s.c].filter(Boolean).join(' | ')).join('\n'); $('setNote').textContent = ''; }
 $('saveBtn').addEventListener('click', () => {
-  const goal = $('goalIn').value.trim(), steps = $('stepsIn').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const goal = $('goalIn').value.trim(), steps = $('stepsIn').value.split('\n').map(s => s.trim()).filter(Boolean).map(l => { const [t, d, c] = l.split('|').map(x => x.trim()); return { t, d: d || '', c: c || '' }; });
   if (!goal) { $('setNote').textContent = 'Напиши главную цель.'; return; }
-  while (steps.length < N) steps.push('Маленький шаг к цели');
+  while (steps.length < N) steps.push({ t: 'Маленький шаг к цели', d: '', c: '' });
   state.goal = goal; state.steps = steps.slice(0, N); save(); render();
   $('setNote').textContent = steps.length > N ? 'Сохранено. Взяты первые 30 заданий.' : 'Сохранено.';
 });
